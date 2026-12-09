@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="aegean" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f4c81" />
+      <stop offset="100%" stop-color="#0284c7" />
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#aegean)" />
+  <path d="M16 96 Q40 84 64 96 T112 96 L112 114 L16 114 Z" fill="#38bdf8" opacity="0.35" />
+  <rect x="26" y="32" width="76" height="48" rx="14" fill="#ffffff" />
+  <rect x="34" y="40" width="60" height="20" rx="6" fill="#0f4c81" />
+  <circle cx="42" cy="70" r="6" fill="#f59e0b" />
+  <circle cx="86" cy="70" r="6" fill="#f59e0b" />
+  <rect x="52" y="66" width="24" height="7" rx="3.5" fill="#cbd5e1" />
+</svg>
