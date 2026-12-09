@@ -154,19 +154,24 @@ export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
     rec.interimResults = true;
 
     const baseText = message.trim() ? `${message.trim()} ` : '';
-    let finalizedText = '';
 
     rec.onresult = (event) => {
-      let interim = '';
-      for (let i = event.resultIndex; i < event.results.length; i += 1) {
-        const chunk = event.results[i][0].transcript;
-        if (event.results[i].isFinal) {
-          finalizedText += `${chunk} `;
-        } else {
-          interim += chunk;
+      const chunks: string[] = [];
+      for (let i = 0; i < event.results.length; i += 1) {
+        const raw = event.results[i][0].transcript.trim();
+        if (!raw) continue;
+        const prev = chunks[chunks.length - 1];
+        if (prev && raw.toLowerCase().startsWith(prev.toLowerCase())) {
+          chunks[chunks.length - 1] = raw;
+        } else if (!prev || prev.toLowerCase() !== raw.toLowerCase()) {
+          chunks.push(raw);
         }
       }
-      setMessage(`${baseText}${finalizedText}${interim}`.trim());
+      const deduped = chunks
+        .join(' ')
+        .replace(/\b(\S+)(\s+\1\b)+/gi, '$1')
+        .trim();
+      setMessage(`${baseText}${deduped}`.trim());
     };
 
     rec.onerror = (ev) => {

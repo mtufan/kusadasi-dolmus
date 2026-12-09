@@ -907,3 +907,147 @@ body,
   background: #fee2e2;
   color: #991b1b;
 }
+
+
+/* Departure Schedule Box */
+.schedule-box {
+  background: #f8fafc;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  padding: 10px 11px;
+  margin-bottom: 12px;
+}
+
+.schedule-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.schedule-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.schedule-dir-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.dir-tab {
+  border: 1px solid var(--border-soft);
+  background: #ffffff;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.dir-tab.active {
+  background: var(--aegean-deep);
+  color: #ffffff;
+  border-color: var(--aegean-deep);
+}
+
+.next-departures-row {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 6px;
+}
+
+.dep-pill {
+  flex-shrink: 0;
+  background: #ffffff;
+  border: 1px solid var(--border-soft);
+  border-radius: 9px;
+  padding: 5px 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.dep-pill.is-next {
+  background: #dcfce7;
+  border-color: #22c55e;
+}
+
+.dep-time {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.dep-pill.is-next .dep-time {
+  color: #166534;
+}
+
+.dep-tag {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.dep-pill.is-next .dep-tag {
+  color: #15803d;
+}
+
+.schedule-toggle-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px dashed #cbd5e1;
+  background: #ffffff;
+  color: var(--aegean-deep);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.full-schedule-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
+  gap: 5px;
+  margin-top: 8px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.grid-time-cell {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 2px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: var(--text-main);
+}
+
+.grid-time-cell.past {
+  color: #94a3b8;
+  background: #f1f5f9;
+  text-decoration: line-through;
+}
+
+.grid-time-cell.next {
+  background: #16a34a;
+  color: #ffffff;
+  border-color: #16a34a;
+}

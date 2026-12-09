@@ -49,6 +49,13 @@ export const TRANSLATIONS: Record<
     clearAnnouncement: string;
     liveFleet: string;
     simSpeed: string;
+    nextDepartures: string;
+    allSchedule: string;
+    hideSchedule: string;
+    outboundDir: string;
+    inboundDir: string;
+    nextBadge: string;
+    noMoreToday: string;
   }
 > = {
   tr: {
@@ -98,6 +105,13 @@ export const TRANSLATIONS: Record<
     clearAnnouncement: 'Temizle',
     liveFleet: 'Canlı Filo & GPS Adaptörü',
     simSpeed: 'Simülasyon Hızı',
+    nextDepartures: 'Sıradaki Kalkış Saatleri',
+    allSchedule: 'Tüm Gün Saatleri',
+    hideSchedule: 'Saatleri Gizle',
+    outboundDir: 'Gidiş',
+    inboundDir: 'Dönüş',
+    nextBadge: 'Sıradaki',
+    noMoreToday: 'Bugünlük seferler tamamlandı • İlk sefer:',
   },
   en: {
     appTitle: 'Kuşadası Dolmuş',
@@ -146,6 +160,13 @@ export const TRANSLATIONS: Record<
     clearAnnouncement: 'Clear',
     liveFleet: 'Live Fleet & GPS Adapter',
     simSpeed: 'Sim Speed',
+    nextDepartures: 'Upcoming Departures',
+    allSchedule: 'Full Timetable',
+    hideSchedule: 'Hide Timetable',
+    outboundDir: 'Outbound',
+    inboundDir: 'Return',
+    nextBadge: 'Next',
+    noMoreToday: 'Service ended for today • First bus:',
   },
   de: {
     appTitle: 'Kuşadası Dolmuş',
@@ -194,5 +215,12 @@ export const TRANSLATIONS: Record<
     clearAnnouncement: 'Löschen',
     liveFleet: 'Live-Flotte & GPS-Adapter',
     simSpeed: 'Tempo',
+    nextDepartures: 'Nächste Abfahrten',
+    allSchedule: 'Gesamtfahrplan',
+    hideSchedule: 'Ausblenden',
+    outboundDir: 'Hinfahrt',
+    inboundDir: 'Rückfahrt',
+    nextBadge: 'Nächster',
+    noMoreToday: 'Heute beendet • Erste Abfahrt:',
   },
 };

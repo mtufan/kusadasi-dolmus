@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Bus, Clock, MapPin, Megaphone, Search, Sparkles, X } from 'lucide-react';
+import { Bus, CalendarClock, ChevronDown, ChevronUp, Clock, MapPin, Megaphone, Search, Sparkles, X } from 'lucide-react';
 import { KUSADASI_ROUTES } from '../data/kusadasiRoutes';
 import { TRANSLATIONS } from '../data/i18n';
 import { Language, LiveVehicle, Sponsor } from '../types';
@@ -16,6 +16,29 @@ interface RiderViewProps {
   onRecordClick: (id: string) => void;
 }
 
+function toMinutes(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+}
+
+function formatMinutes(totalMin: number): string {
+  const norm = ((totalMin % 1440) + 1440) % 1440;
+  const h = Math.floor(norm / 60);
+  const m = norm % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+function buildDepartureTimes(first: string, last: string, headway: number, offsetMinutes = 0): Array<{ label: string; absMin: number }> {
+  const start = toMinutes(first) + offsetMinutes;
+  let end = toMinutes(last) + offsetMinutes;
+  if (end < start) end += 1440; // past midnight e.g. 01:00
+  const list: Array<{ label: string; absMin: number }> = [];
+  for (let m = start; m <= end; m += headway) {
+    list.push({ label: formatMinutes(m), absMin: m });
+  }
+  return list;
+}
+
 export const RiderView: React.FC<RiderViewProps> = ({
   vehicles,
   selectedLineId,
@@ -29,6 +52,8 @@ export const RiderView: React.FC<RiderViewProps> = ({
   const t = TRANSLATIONS[language];
   const [searchQuery, setSearchQuery] = useState('');
   const [focusedSponsor, setFocusedSponsor] = useState<Sponsor | null>(null);
+  const [scheduleDir, setScheduleDir] = useState<'outbound' | 'inbound'>('outbound');
+  const [showFullSchedule, setShowFullSchedule] = useState(false);
   const lastImpressedKeyRef = useRef<string>('');
 
   const selectedRoute = useMemo(
@@ -69,6 +94,27 @@ export const RiderView: React.FC<RiderViewProps> = ({
     if (lineVehicles.length === 0) return null;
     return Math.min(...lineVehicles.map((v) => v.etaMinutes));
   }, [lineVehicles]);
+
+  const scheduleInfo = useMemo(() => {
+    if (!selectedRoute) return null;
+    const offset = scheduleDir === 'inbound' ? Math.min(5, Math.floor(selectedRoute.headwayMinutes / 2)) : 0;
+    const allSlots = buildDepartureTimes(
+      selectedRoute.firstDeparture,
+      selectedRoute.lastDeparture,
+      selectedRoute.headwayMinutes,
+      offset
+    );
+    const now = new Date();
+    let nowAbs = now.getHours() * 60 + now.getMinutes();
+    const firstAbs = allSlots[0]?.absMin ?? 390;
+    if (nowAbs < firstAbs && now.getHours() < 4) {
+      nowAbs += 1440;
+    }
+    const upcoming = allSlots.filter((s) => s.absMin >= nowAbs);
+    const nextFive = upcoming.slice(0, 5);
+    const nextAbs = nextFive[0]?.absMin ?? null;
+    return { allSlots, nextFive, nextAbs, nowAbs };
+  }, [selectedRoute, scheduleDir]);
 
   const handleSponsorClick = (sponsor: Sponsor) => {
     onRecordClick(sponsor.id);
@@ -220,6 +266,85 @@ export const RiderView: React.FC<RiderViewProps> = ({
                 </div>
               </div>
             </div>
+
+            {scheduleInfo && (
+              <div className="schedule-box">
+                <div className="schedule-header-row">
+                  <div className="schedule-title">
+                    <CalendarClock size={14} color={selectedRoute.color} />
+                    <span>
+                      {t.nextDepartures} ({selectedRoute.headwayMinutes} {t.everyMin})
+                    </span>
+                  </div>
+                  <div className="schedule-dir-tabs">
+                    <button
+                      type="button"
+                      className={`dir-tab ${scheduleDir === 'outbound' ? 'active' : ''}`}
+                      onClick={() => setScheduleDir('outbound')}
+                    >
+                      {selectedRoute.origin} →
+                    </button>
+                    <button
+                      type="button"
+                      className={`dir-tab ${scheduleDir === 'inbound' ? 'active' : ''}`}
+                      onClick={() => setScheduleDir('inbound')}
+                    >
+                      {selectedRoute.destination.split('/')[0].trim()} →
+                    </button>
+                  </div>
+                </div>
+
+                {scheduleInfo.nextFive.length > 0 ? (
+                  <div className="next-departures-row">
+                    {scheduleInfo.nextFive.map((slot, idx) => {
+                      const diffMin = slot.absMin - scheduleInfo.nowAbs;
+                      return (
+                        <div key={slot.label} className={`dep-pill ${idx === 0 ? 'is-next' : ''}`}>
+                          <span className="dep-time">{slot.label}</span>
+                          <span className="dep-tag">
+                            {idx === 0 ? (diffMin <= 0 ? t.nextBadge : `${diffMin} ${t.min}`) : `+${diffMin}${t.min}`}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div style={{ fontSize: 12, color: '#64748b', marginBottom: 6 }}>
+                    {t.noMoreToday} <strong>{selectedRoute.firstDeparture}</strong>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  className="schedule-toggle-btn"
+                  onClick={() => setShowFullSchedule((v) => !v)}
+                >
+                  {showFullSchedule ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                  <span>
+                    {showFullSchedule
+                      ? t.hideSchedule
+                      : `${t.allSchedule} (${scheduleInfo.allSlots.length})`}
+                  </span>
+                </button>
+
+                {showFullSchedule && (
+                  <div className="full-schedule-grid">
+                    {scheduleInfo.allSlots.map((slot) => {
+                      const isPast = slot.absMin < scheduleInfo.nowAbs;
+                      const isNext = slot.absMin === scheduleInfo.nextAbs;
+                      return (
+                        <span
+                          key={slot.label}
+                          className={`grid-time-cell ${isPast ? 'past' : ''} ${isNext ? 'next' : ''}`}
+                        >
+                          {slot.label}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </>
         ) : (
           <div className="sheet-header">
