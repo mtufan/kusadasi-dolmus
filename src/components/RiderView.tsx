@@ -1,8 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Bus, CalendarClock, ChevronDown, ChevronUp, Clock, MapPin, Megaphone, Search, Sparkles, X } from 'lucide-react';
+import { Bus, CalendarClock, ChevronDown, ChevronUp, Clock, MapPin, Megaphone, Mic, MicOff, Search, Sparkles, X } from 'lucide-react';
 import { KUSADASI_ROUTES } from '../data/kusadasiRoutes';
 import { TRANSLATIONS } from '../data/i18n';
-import { Language, LiveVehicle, Sponsor } from '../types';
+import {
+  extractCleanTranscript,
+  getSpeechRecognitionCtor,
+  isAndroidBrowser,
+  normalizeTr,
+  SpeechRecognitionLike,
+} from '../services/speechHelper';
+import { DolmusRoute, Language, LiveVehicle, Sponsor } from '../types';
 import { KusadasiMap } from './KusadasiMap';
 
 interface RiderViewProps {
@@ -39,6 +46,38 @@ function buildDepartureTimes(first: string, last: string, headway: number, offse
   return list;
 }
 
+function matchRoutesByNaturalQuery(rawQuery: string, language: Language): DolmusRoute[] {
+  const q = normalizeTr(rawQuery);
+  if (!q) return [];
+
+  // Direct line number match (e.g. "1 numara", "hat 2", "5")
+  const lineNumMatch = q.match(/(?:hat\s*)?([1-8])(?:\s*numara)?/);
+  const matchedIds = new Set<string>();
+  if (lineNumMatch) {
+    matchedIds.add(lineNumMatch[1]);
+  }
+
+  // Token/stem matching for Turkish natural queries like "hastaneye gitmek istiyorum ilk araba kaçta"
+  const tokens = q.split(/\s+/).filter((w) => w.length >= 3);
+  const stems = tokens.map((w) => (w.length > 6 ? w.slice(0, 6) : w.length > 4 ? w.slice(0, 4) : w));
+  const ignoreWords = new Set(['saat', 'kac', 'kacta', 'sabah', 'aksam', 'araba', 'dolmus', 'ilk', 'son', 'gitmek', 'istiyorum', 'nerede', 'var', 'mi', 'numara', 'soyler', 'misin']);
+
+  return KUSADASI_ROUTES.filter((route) => {
+    if (matchedIds.has(route.id)) return true;
+    const haystack = normalizeTr(
+      [
+        route.name[language],
+        route.origin,
+        route.destination,
+        ...route.landmarks,
+        ...route.stops.map((s) => s.name),
+      ].join(' ')
+    );
+    if (haystack.includes(q)) return true;
+    return stems.some((stem, idx) => !ignoreWords.has(tokens[idx]) && stem.length >= 3 && haystack.includes(stem));
+  });
+}
+
 export const RiderView: React.FC<RiderViewProps> = ({
   vehicles,
   selectedLineId,
@@ -51,9 +90,11 @@ export const RiderView: React.FC<RiderViewProps> = ({
 }) => {
   const t = TRANSLATIONS[language];
   const [searchQuery, setSearchQuery] = useState('');
+  const [isVoiceSearching, setIsVoiceSearching] = useState(false);
   const [focusedSponsor, setFocusedSponsor] = useState<Sponsor | null>(null);
   const [scheduleDir, setScheduleDir] = useState<'outbound' | 'inbound'>('outbound');
   const [showFullSchedule, setShowFullSchedule] = useState(false);
+  const voiceSearchRef = useRef<SpeechRecognitionLike | null>(null);
   const lastImpressedKeyRef = useRef<string>('');
 
   const selectedRoute = useMemo(
@@ -62,15 +103,35 @@ export const RiderView: React.FC<RiderViewProps> = ({
   );
 
   const searchMatches = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return [];
-    return KUSADASI_ROUTES.filter((route) => {
-      const inName = route.name[language].toLowerCase().includes(q);
-      const inLandmarks = route.landmarks.some((l) => l.toLowerCase().includes(q));
-      const inStops = route.stops.some((s) => s.name.toLowerCase().includes(q));
-      return inName || inLandmarks || inStops;
-    });
+    return matchRoutesByNaturalQuery(searchQuery, language);
   }, [searchQuery, language]);
+
+  const toggleVoiceSearch = () => {
+    if (isVoiceSearching) {
+      voiceSearchRef.current?.stop();
+      setIsVoiceSearching(false);
+      return;
+    }
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) return;
+    const rec = new Ctor();
+    rec.lang = 'tr-TR';
+    rec.continuous = !isAndroidBrowser();
+    rec.interimResults = true;
+    rec.onresult = (event) => {
+      const clean = extractCleanTranscript(event.results);
+      if (clean) setSearchQuery(clean);
+    };
+    rec.onerror = () => setIsVoiceSearching(false);
+    rec.onend = () => setIsVoiceSearching(false);
+    voiceSearchRef.current = rec;
+    try {
+      rec.start();
+      setIsVoiceSearching(true);
+    } catch {
+      setIsVoiceSearching(false);
+    }
+  };
 
   const visibleSponsors = useMemo(() => {
     return sponsors.filter(
@@ -151,6 +212,27 @@ export const RiderView: React.FC<RiderViewProps> = ({
                 <X size={15} color="#64748b" />
               </button>
             )}
+            <button
+              type="button"
+              onClick={toggleVoiceSearch}
+              title="Sesli Ara / Sor"
+              aria-label="Sesli Ara"
+              style={{
+                border: 'none',
+                background: isVoiceSearching ? '#fee2e2' : '#e0f2fe',
+                color: isVoiceSearching ? '#dc2626' : '#0f4c81',
+                borderRadius: 999,
+                width: 28,
+                height: 28,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                flexShrink: 0,
+              }}
+            >
+              {isVoiceSearching ? <MicOff size={14} /> : <Mic size={14} />}
+            </button>
           </div>
 
           {searchMatches.length > 0 && (
@@ -165,14 +247,19 @@ export const RiderView: React.FC<RiderViewProps> = ({
                     setSearchQuery('');
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span
-                      className="route-pill"
-                      style={{ background: route.color, padding: '2px 8px', fontSize: 11 }}
-                    >
-                      {t.linePrefix} {route.code}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span
+                        className="route-pill"
+                        style={{ background: route.color, padding: '2px 8px', fontSize: 11 }}
+                      >
+                        {t.linePrefix} {route.code}
+                      </span>
+                      <span style={{ fontSize: 13, fontWeight: 700 }}>{route.destination}</span>
+                    </div>
+                    <span style={{ fontSize: 11, color: '#475569' }}>
+                      İlk: <strong>{route.firstDeparture}</strong> • Son: <strong>{route.lastDeparture}</strong> • {route.headwayMinutes} {t.everyMin}
                     </span>
-                    <span style={{ fontSize: 13, fontWeight: 700 }}>{route.destination}</span>
                   </div>
                   <span style={{ fontSize: 11, color: '#0284c7', fontWeight: 700 }}>
                     {route.headwayMinutes} {t.min}
@@ -347,17 +434,40 @@ export const RiderView: React.FC<RiderViewProps> = ({
             )}
           </>
         ) : (
-          <div className="sheet-header">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <MapPin size={16} color="#0f4c81" />
-              <strong style={{ fontSize: 14 }}>
-                Kuşadası • {vehicles.length} {t.activeVehicles}
-              </strong>
+          <>
+            <div className="sheet-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <MapPin size={16} color="#0f4c81" />
+                <strong style={{ fontSize: 14 }}>
+                  Kuşadası • {vehicles.length} {t.activeVehicles}
+                </strong>
+              </div>
+              <span style={{ fontSize: 12, color: '#475569', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <Clock size={13} /> {t.firstLast}
+              </span>
             </div>
-            <span style={{ fontSize: 12, color: '#475569', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <Clock size={13} /> {t.allLines}
-            </span>
-          </div>
+
+            <div className="all-lines-hours-strip">
+              {KUSADASI_ROUTES.map((route) => (
+                <button
+                  key={route.id}
+                  type="button"
+                  className="line-hour-chip"
+                  onClick={() => onSelectLine(route.id)}
+                >
+                  <span className="line-hour-badge" style={{ background: route.color }}>
+                    {route.code}
+                  </span>
+                  <div style={{ textAlign: 'left' }}>
+                    <div style={{ fontSize: 11, fontWeight: 800 }}>{route.destination.split('/')[0].trim()}</div>
+                    <div style={{ fontSize: 10, color: '#475569' }}>
+                      İlk {route.firstDeparture} • Son {route.lastDeparture}
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </>
         )}
 
         {visibleSponsors.length > 0 && (

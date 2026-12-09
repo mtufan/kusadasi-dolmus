@@ -26,30 +26,12 @@ interface VoiceFeedbackPanelProps {
   selectedLineId: string | null;
 }
 
-interface SpeechRecognitionAlternativeLike {
-  transcript: string;
-}
-
-interface SpeechRecognitionResultLike {
-  isFinal: boolean;
-  0: SpeechRecognitionAlternativeLike;
-}
-
-interface SpeechRecognitionEventLike {
-  resultIndex: number;
-  results: ArrayLike<SpeechRecognitionResultLike>;
-}
-
-interface SpeechRecognitionLike {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  onresult: ((ev: SpeechRecognitionEventLike) => void) | null;
-  onerror: ((ev: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-}
+import {
+  extractCleanTranscript,
+  getSpeechRecognitionCtor,
+  isAndroidBrowser,
+  SpeechRecognitionLike,
+} from '../services/speechHelper';
 
 const ROLE_LABELS: Record<SenderRole, string> = {
   anne: 'Anne',
@@ -64,12 +46,8 @@ const TAB_LABELS: Record<AppTab, string> = {
   admin: 'Kooperatif & Reklam',
 };
 
-function getSpeechRecognitionCtor(): (new () => SpeechRecognitionLike) | null {
-  const w = window as unknown as {
-    SpeechRecognition?: new () => SpeechRecognitionLike;
-    webkitSpeechRecognition?: new () => SpeechRecognitionLike;
-  };
-  return w.SpeechRecognition || w.webkitSpeechRecognition || null;
+function getSpeechErrorHint(): string {
+  return 'Mikrofon başlatılamadı; metin kutusunu kullanabilirsiniz.';
 }
 
 export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
@@ -150,28 +128,14 @@ export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
 
     const rec = new Ctor();
     rec.lang = 'tr-TR';
-    rec.continuous = true;
+    rec.continuous = !isAndroidBrowser();
     rec.interimResults = true;
 
     const baseText = message.trim() ? `${message.trim()} ` : '';
 
     rec.onresult = (event) => {
-      const chunks: string[] = [];
-      for (let i = 0; i < event.results.length; i += 1) {
-        const raw = event.results[i][0].transcript.trim();
-        if (!raw) continue;
-        const prev = chunks[chunks.length - 1];
-        if (prev && raw.toLowerCase().startsWith(prev.toLowerCase())) {
-          chunks[chunks.length - 1] = raw;
-        } else if (!prev || prev.toLowerCase() !== raw.toLowerCase()) {
-          chunks.push(raw);
-        }
-      }
-      const deduped = chunks
-        .join(' ')
-        .replace(/\b(\S+)(\s+\1\b)+/gi, '$1')
-        .trim();
-      setMessage(`${baseText}${deduped}`.trim());
+      const clean = extractCleanTranscript(event.results);
+      setMessage(`${baseText}${clean}`.trim());
     };
 
     rec.onerror = (ev) => {
@@ -192,7 +156,7 @@ export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
       rec.start();
       setIsListening(true);
     } catch {
-      setSpeechError('Mikrofon başlatılamadı; metin kutusunu kullanabilirsiniz.');
+      setSpeechError(getSpeechErrorHint());
     }
   };
 
@@ -355,13 +319,36 @@ export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
                 <div style={{ fontSize: 12, color: '#b45309', marginBottom: 8 }}>{speechError}</div>
               )}
 
-              <textarea
-                className="voice-textarea"
-                rows={3}
-                placeholder="Örn: 'Hat 5 yazısı biraz daha büyük olsun' veya 'Kadınlar Denizi haritası süper olmuş, şuraya şunu ekleyelim'..."
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-              />
+              <div style={{ position: 'relative' }}>
+                <textarea
+                  className="voice-textarea"
+                  rows={3}
+                  placeholder="Örn: 'Hat 5 yazısı biraz daha büyük olsun' veya 'Kadınlar Denizi haritası süper olmuş'..."
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                />
+                {message.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => setMessage('')}
+                    style={{
+                      position: 'absolute',
+                      right: 8,
+                      top: 8,
+                      border: '1px solid #cbd5e1',
+                      background: '#f8fafc',
+                      color: '#475569',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      borderRadius: 6,
+                      padding: '2px 7px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Temizle
+                  </button>
+                )}
+              </div>
 
               {submitError && (
                 <div style={{ fontSize: 12, color: '#dc2626', marginBottom: 8 }}>{submitError}</div>
