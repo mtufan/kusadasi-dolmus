@@ -67,19 +67,53 @@ function parseTimeFromQuery(rawQuery: string): { absMin: number; label: string }
   return null;
 }
 
+function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+function computeStopsWithTiming(
+  route: DolmusRoute,
+  direction: 'outbound' | 'inbound'
+): Array<{ id: string; name: string; minutesFromStart: number }> {
+  const ordered = direction === 'outbound' ? route.stops : [...route.stops].reverse();
+  let cumMinutes = 0;
+  return ordered.map((stop, idx) => {
+    if (idx > 0) {
+      const prev = ordered[idx - 1];
+      const distKm = haversineKm(prev.lat, prev.lng, stop.lat, stop.lng);
+      const stepMin = Math.max(2, Math.round(((distKm * 1.4) / 21) * 60));
+      cumMinutes += stepMin;
+    }
+    return {
+      id: stop.id,
+      name: stop.name,
+      minutesFromStart: cumMinutes,
+    };
+  });
+}
+
 function getStopOffsetMinutes(route: DolmusRoute, query: string): { stopName: string; offsetMin: number } | null {
   const q = normalizeTr(query);
   const tokens = q.split(/\s+/).filter((w) => w.length >= 4);
-  const ignore = new Set(['saat', 'sabah', 'aksam', 'araba', 'dolmus', 'hastane', 'hastaneye', 'kacta', 'gececek', 'onunden', 'kusadasi']);
+  const ignore = new Set([
+    'saat', 'sabah', 'aksam', 'araba', 'dolmus', 'hastane', 'hastaneden', 'hastaneye',
+    'kacta', 'gececek', 'onunden', 'kusadasi', 'kalkista', 'dakika', 'dakikada', 'olur', 'numara',
+  ]);
   const meaningful = tokens.filter((t) => !ignore.has(t)).map((t) => t.slice(0, 5));
   if (meaningful.length === 0) return null;
 
+  const timed = computeStopsWithTiming(route, 'outbound');
   for (let i = 0; i < route.stops.length; i += 1) {
     const stop = route.stops[i];
     const stopHay = normalizeTr(`${stop.name} ${stop.landmark ?? ''}`);
     if (meaningful.some((stem) => stopHay.includes(stem))) {
-      // Approx ~4 min per intermediate stop from terminal
-      return { stopName: stop.name, offsetMin: i * 4 };
+      return { stopName: stop.name, offsetMin: timed[i]?.minutesFromStart ?? i * 4 };
     }
   }
   return null;
@@ -98,7 +132,7 @@ function matchRoutesByNaturalQuery(rawQuery: string, language: Language): Dolmus
   const ignoreWords = new Set([
     'saat', 'kac', 'kacta', 'sabah', 'aksam', 'araba', 'dolmus', 'ilk', 'son',
     'gitmek', 'istiyorum', 'nerede', 'var', 'mi', 'numara', 'soyler', 'misin',
-    'onunden', 'gececek', 'kusadasi', 'icin',
+    'onunden', 'gececek', 'kusadasi', 'icin', 'kalkista', 'dakika', 'dakikada', 'olur',
   ]);
   const stems = tokens
     .filter((t) => !ignoreWords.has(t))
@@ -335,6 +369,11 @@ export const RiderView: React.FC<RiderViewProps> = ({
                           {passTimes.join(', ')}
                         </span>
                       )}
+                      {stopHint && stopHint.offsetMin > 0 && (
+                        <span style={{ fontSize: 11, color: '#0d9488', fontWeight: 700 }}>
+                          ⏱️ {route.origin} kalkıştan ~{stopHint.offsetMin} dk sonra {stopHint.stopName} durağında olur
+                        </span>
+                      )}
                     </div>
                     <span style={{ fontSize: 11, color: '#0284c7', fontWeight: 700 }}>
                       {route.headwayMinutes} {t.min}
@@ -530,6 +569,28 @@ export const RiderView: React.FC<RiderViewProps> = ({
                     })}
                   </div>
                 )}
+
+                <div className="stops-timeline-wrap">
+                  <div className="stops-timeline-title">
+                    Duraklar & Kalkıştan Tahmini Varış Süresi
+                  </div>
+                  <div className="stops-timeline-scroll">
+                    {computeStopsWithTiming(selectedRoute, scheduleDir).map((st) => {
+                      const nextBase = scheduleInfo.nextFive[0]?.absMin;
+                      const estClock =
+                        nextBase !== undefined ? formatMinutes(nextBase + st.minutesFromStart) : null;
+                      return (
+                        <div key={st.id} className="stop-eta-chip">
+                          <div className="stop-eta-name">{st.name}</div>
+                          <div className="stop-eta-min">
+                            {st.minutesFromStart === 0 ? 'Kalkış (0 dk)' : `+${st.minutesFromStart} dk`}
+                            {estClock ? ` • ${estClock}` : ''}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             )}
           </>

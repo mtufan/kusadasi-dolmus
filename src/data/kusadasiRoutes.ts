@@ -91,8 +91,8 @@ export const KUSADASI_ROUTES: DolmusRoute[] = [
     landmarks: ['Devlet Hastanesi', 'Denizcilik Lisesi', 'Yağcıkent', 'Türkmen', 'Kuşadası İlkokulu', 'Cumhuriyet İlkokulu', 'Rahime Bilici', 'İlköğretim'],
     stops: [
       { id: '3-1', name: 'Devlet Hastanesi', lat: 37.8468, lng: 27.2689 },
-      { id: '3-2', name: 'Türkmen Mahallesi', lat: 37.8615, lng: 27.2652 },
       { id: '3-2b', name: 'Kuşadası İlkokulu / Rahime Bilici İlköğretim', lat: 37.8555, lng: 27.2625, landmark: 'Kuşadası İlkokulu' },
+      { id: '3-2', name: 'Türkmen Mahallesi', lat: 37.8615, lng: 27.2652 },
       { id: '3-3', name: 'Denizcilik Lisesi', lat: 37.8692, lng: 27.2741 },
       { id: '3-4', name: 'Yağcıkent', lat: 37.8775, lng: 27.2812 },
     ],

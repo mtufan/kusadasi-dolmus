@@ -1085,3 +1085,49 @@ body,
   align-items: center;
   justify-content: center;
 }
+
+
+.stops-timeline-wrap {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.stops-timeline-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: #334155;
+  margin-bottom: 6px;
+}
+
+.stops-timeline-scroll {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 3px;
+}
+
+.stop-eta-chip {
+  flex-shrink: 0;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  padding: 5px 8px;
+  max-width: 170px;
+}
+
+.stop-eta-name {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stop-eta-min {
+  font-size: 10px;
+  font-weight: 700;
+  color: #0284c7;
+  margin-top: 2px;
+}
