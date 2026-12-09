@@ -479,21 +479,37 @@ export const RiderView: React.FC<RiderViewProps> = ({
                     </span>
                   </div>
                   <div className="schedule-dir-tabs">
-                    <input
-                      type="time"
-                      aria-label="Saat Seç"
-                      value={customTime}
-                      onChange={(e) => setCustomTime(e.target.value)}
+                    <label
                       style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
                         border: '1px solid #cbd5e1',
                         borderRadius: 999,
-                        padding: '2px 7px',
+                        padding: '2px 8px',
                         fontSize: 10,
                         fontWeight: 700,
                         background: customTime ? '#e0f2fe' : '#ffffff',
                         color: '#0f4c81',
                       }}
-                    />
+                    >
+                      <span>⏰ Saat Seç:</span>
+                      <input
+                        type="time"
+                        aria-label="Saat Seç"
+                        value={customTime}
+                        onChange={(e) => setCustomTime(e.target.value)}
+                        style={{
+                          border: 'none',
+                          background: 'transparent',
+                          fontSize: 10,
+                          fontWeight: 800,
+                          color: '#0f4c81',
+                          outline: 'none',
+                          padding: 0,
+                        }}
+                      />
+                    </label>
                     {customTime && (
                       <button
                         type="button"
