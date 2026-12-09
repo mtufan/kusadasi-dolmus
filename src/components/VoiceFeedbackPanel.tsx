@@ -27,6 +27,7 @@ interface VoiceFeedbackPanelProps {
 }
 
 import {
+  cleanGrowingRepeats,
   extractCleanTranscript,
   getSpeechRecognitionCtor,
   isAndroidBrowser,
@@ -162,7 +163,7 @@ export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleaned = message.trim();
+    const cleaned = cleanGrowingRepeats(message);
     if (cleaned.length < 2) return;
 
     if (isListening) {
@@ -227,7 +228,11 @@ export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
               <button
                 type="button"
                 className="status-reload-btn"
-                onClick={() => window.location.reload()}
+                onClick={() => {
+                  const nextUrl = new URL(window.location.href);
+                  nextUrl.searchParams.set('v', String(Date.now()));
+                  window.location.replace(nextUrl.toString());
+                }}
               >
                 <RefreshCw size={12} /> Sayfayı Yenile
               </button>

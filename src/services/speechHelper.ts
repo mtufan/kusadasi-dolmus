@@ -45,8 +45,45 @@ export function normalizeTr(input: string): string {
 }
 
 /**
- * Deduplicates Android Chrome's cumulative SpeechRecognitionResultList chunks
- * and collapses consecutive repeated words/prefixes.
+ * Collapses progressive Android Chrome speech repetitions such as:
+ * "sabah Sabah ilk Sabah ilk araba Sabah ilk araba saat kaçta" -> "Sabah ilk araba saat kaçta"
+ */
+export function cleanGrowingRepeats(rawText: string): string {
+  const tokens = rawText.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length <= 1) return rawText.trim();
+
+  // First collapse immediate repeated words
+  const singleDedup: string[] = [];
+  for (const tok of tokens) {
+    const prev = singleDedup[singleDedup.length - 1];
+    if (prev && normalizeTr(prev) === normalizeTr(tok)) continue;
+    singleDedup.push(tok);
+  }
+
+  // Then repeatedly drop any span [i .. i+len-1] whose normalized form equals
+  // or is a strict prefix-match of the immediately following span [i+len .. ]
+  let arr = [...singleDedup];
+  let changed = true;
+  while (changed) {
+    changed = false;
+    outer: for (let len = Math.floor(arr.length / 2); len >= 1; len -= 1) {
+      for (let i = 0; i <= arr.length - 2 * len; i += 1) {
+        const leftNorm = normalizeTr(arr.slice(i, i + len).join(' '));
+        const rightNorm = normalizeTr(arr.slice(i + len, i + 2 * len).join(' '));
+        if (leftNorm && leftNorm === rightNorm) {
+          arr.splice(i, len);
+          changed = true;
+          break outer;
+        }
+      }
+    }
+  }
+
+  return arr.join(' ').trim();
+}
+
+/**
+ * Deduplicates Android Chrome's cumulative SpeechRecognitionResultList chunks.
  */
 export function extractCleanTranscript(results: ArrayLike<SpeechRecognitionResultLike>): string {
   const chunks: string[] = [];
@@ -73,7 +110,6 @@ export function extractCleanTranscript(results: ArrayLike<SpeechRecognitionResul
       continue;
     }
 
-    // Check word-level suffix/prefix overlap (handles Android partial restarts)
     const prevWords = prev.split(/\s+/);
     const rawWords = raw.split(/\s+/);
     let overlap = 0;
@@ -88,21 +124,11 @@ export function extractCleanTranscript(results: ArrayLike<SpeechRecognitionResul
     }
 
     if (overlap > 0) {
-      const merged = [...prevWords, ...rawWords.slice(overlap)].join(' ');
-      chunks[chunks.length - 1] = merged;
+      chunks[chunks.length - 1] = [...prevWords, ...rawWords.slice(overlap)].join(' ');
     } else {
       chunks.push(raw);
     }
   }
 
-  // Collapse immediate consecutive identical words
-  const words = chunks.join(' ').split(/\s+/).filter(Boolean);
-  const dedupedWords: string[] = [];
-  for (const w of words) {
-    const prevW = dedupedWords[dedupedWords.length - 1];
-    if (prevW && normalizeTr(prevW) === normalizeTr(w)) continue;
-    dedupedWords.push(w);
-  }
-
-  return dedupedWords.join(' ').trim();
+  return cleanGrowingRepeats(chunks.join(' '));
 }
