@@ -47,16 +47,21 @@ function buildDepartureTimes(first: string, last: string, headway: number, offse
 }
 
 function parseTimeFromQuery(rawQuery: string): { absMin: number; label: string } | null {
-  const q = normalizeTr(rawQuery);
+  const q = rawQuery.toLocaleLowerCase('tr-TR').replace(/\u0307/g, '');
   const fullMatch = q.match(/\b([01]?\d|2[0-3])[.:]([0-5]\d)\b/);
   if (fullMatch) {
     const h = Number(fullMatch[1]);
     const m = Number(fullMatch[2]);
     return { absMin: h * 60 + m, label: formatMinutes(h * 60 + m) };
   }
-  const hourOnly = q.match(/(?:saat\s*|\b)([01]?\d|2[0-3])(?:'?(?:de|da|te|ta))\b/);
+  const halfMatch = q.match(/\b([01]?\d|2[0-3])\s*buçuk/);
+  if (halfMatch) {
+    const h = Number(halfMatch[1]);
+    return { absMin: h * 60 + 30, label: formatMinutes(h * 60 + 30) };
+  }
+  const hourOnly = q.match(/(?:saat\s*|\b)([01]?\d|2[0-3])(?:'?(?:de|da|te|ta))\b|\bsaat\s*([01]?\d|2[0-3])\b/);
   if (hourOnly) {
-    const h = Number(hourOnly[1]);
+    const h = Number(hourOnly[1] ?? hourOnly[2]);
     return { absMin: h * 60, label: formatMinutes(h * 60) };
   }
   return null;
