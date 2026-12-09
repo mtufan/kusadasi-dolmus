@@ -199,8 +199,8 @@ export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
               <>
                 <Clock size={16} />
                 <span>
-                  <strong>{ROLE_LABELS[latestItem.sender_role]}:</strong> Öneriniz alındı, sıraya
-                  eklendi — birazdan güncelleniyor...
+                  <strong>{ROLE_LABELS[latestItem.sender_role]}:</strong> Sorunuz alındı — hemen cevap
+                  hazırlanıyor...
                 </span>
               </>
             )}
@@ -208,8 +208,8 @@ export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
               <>
                 <Loader2 size={16} className="spin-icon" />
                 <span>
-                  <strong>Güncelleniyor:</strong>{' '}
-                  {latestItem.agent_reply || 'Sistem şu an isteğinizi uyguluyor, lütfen bekleyin...'}
+                  <strong>Cevap hazırlanıyor:</strong>{' '}
+                  {latestItem.agent_reply || 'Lütfen birkaç saniye bekleyin...'}
                 </span>
               </>
             )}
@@ -217,7 +217,7 @@ export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
               <>
                 <CheckCircle2 size={16} />
                 <span>
-                  <strong>Güncellendi!</strong> {latestItem.agent_reply || 'Değişiklik yayına alındı.'}
+                  <strong>Cevap:</strong> {latestItem.agent_reply || 'Mesajınız yanıtlandı.'}
                 </span>
               </>
             )}
@@ -255,7 +255,7 @@ export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
         onClick={() => setIsOpen(true)}
       >
         <Mic size={18} />
-        <span>Sesli Öneri</span>
+        <span>Sesli Sor / Öner</span>
         {hasActiveJob && <span className="floating-pulse-dot" />}
       </button>
 
@@ -266,10 +266,10 @@ export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <Sparkles size={16} color="#0f4c81" />
-                  <h3 style={{ margin: 0, fontSize: 16 }}>Sesli İstek & Otomatik Güncelleme</h3>
+                  <h3 style={{ margin: 0, fontSize: 16 }}>Sesli Asistan & Geri Bildirim</h3>
                 </div>
                 <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-                  Konuşun veya yazın; sistem isteğinizi alıp uygulamayı otomatik güncellesin.
+                  Dolmuş saatleri hakkında soru sorun veya önerinizi paylaşın; hemen cevaplayalım.
                 </div>
               </div>
               <button
@@ -328,7 +328,7 @@ export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
                 <textarea
                   className="voice-textarea"
                   rows={3}
-                  placeholder="Örn: 'Hat 5 yazısı biraz daha büyük olsun' veya 'Kadınlar Denizi haritası süper olmuş'..."
+                  placeholder="Örn: 'Pazara gidecek ilk araç kaçta?' veya 'Şu özelliğin eklenmesini isteriz'..."
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                 />
@@ -375,7 +375,7 @@ export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
                 }}
               >
                 {submitting ? <Loader2 size={16} className="spin-icon" /> : <Send size={16} />}
-                <span>{submitting ? 'Gönderiliyor...' : 'Gönder ve Uygulamayı Güncelle'}</span>
+                <span>{submitting ? 'Gönderiliyor...' : 'Gönder ve Cevap Al'}</span>
               </button>
             </form>
 
@@ -390,9 +390,9 @@ export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
                       <div className="feedback-item-top">
                         <span className="feedback-role-tag">{ROLE_LABELS[item.sender_role]}</span>
                         <span className={`feedback-status-pill pill-${item.status}`}>
-                          {item.status === 'pending' && 'Sırada'}
-                          {item.status === 'updating' && 'Güncelleniyor...'}
-                          {item.status === 'done' && 'Tamamlandı'}
+                          {item.status === 'pending' && 'İletildi'}
+                          {item.status === 'updating' && 'Cevaplanıyor...'}
+                          {item.status === 'done' && 'Cevaplandı'}
                           {item.status === 'error' && 'Hata'}
                         </span>
                       </div>

@@ -120,7 +120,7 @@ export const KUSADASI_ROUTES: DolmusRoute[] = [
     firstDeparture: '07:00',
     lastDeparture: '22:30',
     headwayMinutes: 15,
-    landmarks: ['Merkez', 'Salı Pazarı', 'Tütüncüler', 'Değirmendere'],
+    landmarks: ['Merkez', 'Salı Pazarı', 'Pazar', 'Çarşı', 'Tütüncüler', 'Değirmendere'],
     stops: [
       { id: '4-1', name: 'Merkez Durak', lat: 37.8579, lng: 27.2610 },
       { id: '4-2', name: 'Salı Pazarı', lat: 37.8528, lng: 27.2654 },

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Bus, CalendarClock, ChevronDown, ChevronUp, Clock, MapPin, Megaphone, Mic, MicOff, Search, Sparkles, X } from 'lucide-react';
+import { Bell, BellRing, Bus, CalendarClock, ChevronDown, ChevronUp, Clock, MapPin, Megaphone, Mic, MicOff, Search, Sparkles, Volume2, X } from 'lucide-react';
 import { KUSADASI_ROUTES } from '../data/kusadasiRoutes';
 import { TRANSLATIONS } from '../data/i18n';
 import {
@@ -133,6 +133,7 @@ function matchRoutesByNaturalQuery(rawQuery: string, language: Language): Dolmus
     'saat', 'kac', 'kacta', 'sabah', 'aksam', 'araba', 'dolmus', 'ilk', 'son',
     'gitmek', 'istiyorum', 'nerede', 'var', 'mi', 'numara', 'soyler', 'misin',
     'onunden', 'gececek', 'kusadasi', 'icin', 'kalkista', 'dakika', 'dakikada', 'olur',
+    'nereden', 'gidecek', 'gidiyor', 'sordugumda', 'sure', 'azaldiginda', 'bana', 'hadi', 'kaciyor',
   ]);
   const stems = tokens
     .filter((t) => !ignoreWords.has(t))
@@ -161,6 +162,42 @@ function matchRoutesByNaturalQuery(rawQuery: string, language: Language): Dolmus
   return scored.map((s) => s.route);
 }
 
+function playDolmusAlarm(lineCode: string, etaMinutes: number): void {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (AudioCtx) {
+      const ctx = new AudioCtx();
+      [587, 784, 988].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.18, ctx.currentTime + i * 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.14 + 0.18);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + i * 0.14);
+        osc.stop(ctx.currentTime + i * 0.14 + 0.2);
+      });
+    }
+  } catch {
+    // ignore audio block
+  }
+  try {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(
+        `Hadi çık, dolmuş kaçıyor! ${lineCode} numara ${etaMinutes} dakika içinde geliyor!`
+      );
+      utter.lang = 'tr-TR';
+      utter.rate = 1.05;
+      window.speechSynthesis.speak(utter);
+    }
+  } catch {
+    // ignore speech synth errors
+  }
+}
+
 export const RiderView: React.FC<RiderViewProps> = ({
   vehicles,
   selectedLineId,
@@ -178,6 +215,9 @@ export const RiderView: React.FC<RiderViewProps> = ({
   const [scheduleDir, setScheduleDir] = useState<'outbound' | 'inbound'>('outbound');
   const [customTime, setCustomTime] = useState<string>('');
   const [showFullSchedule, setShowFullSchedule] = useState(false);
+  const [alarmLineId, setAlarmLineId] = useState<string | null>(null);
+  const [alarmBanner, setAlarmBanner] = useState<string | null>(null);
+  const lastAlertedKeyRef = useRef<string>('');
   const voiceSearchRef = useRef<SpeechRecognitionLike | null>(null);
   const lastImpressedKeyRef = useRef<string>('');
 
@@ -242,6 +282,24 @@ export const RiderView: React.FC<RiderViewProps> = ({
     return Math.min(...lineVehicles.map((v) => v.etaMinutes));
   }, [lineVehicles]);
 
+  useEffect(() => {
+    if (!alarmLineId) return;
+    const targetVehicles = vehicles.filter((v) => v.lineId === alarmLineId);
+    if (targetVehicles.length === 0) return;
+    const minEta = Math.min(...targetVehicles.map((v) => v.etaMinutes));
+    const route = KUSADASI_ROUTES.find((r) => r.id === alarmLineId);
+    if (minEta <= 2 && route) {
+      const alertKey = `${alarmLineId}:${Math.floor(Date.now() / 60000)}`;
+      if (lastAlertedKeyRef.current !== alertKey) {
+        lastAlertedKeyRef.current = alertKey;
+        setAlarmBanner(
+          `🚌 HADİ ÇIK, DOLMUŞ KAÇIYOR! Hat ${route.code} (${route.destination.split('/')[0].trim()}) ~${minEta} dk içinde geliyor!`
+        );
+        playDolmusAlarm(route.code, minEta);
+      }
+    }
+  }, [alarmLineId, vehicles]);
+
   const scheduleInfo = useMemo(() => {
     if (!selectedRoute) return null;
     const offset = scheduleDir === 'inbound' ? Math.min(5, Math.floor(selectedRoute.headwayMinutes / 2)) : 0;
@@ -274,6 +332,41 @@ export const RiderView: React.FC<RiderViewProps> = ({
         <div className="announcement-bar">
           <Megaphone size={15} />
           <span>{announcement}</span>
+        </div>
+      )}
+
+      {alarmBanner && (
+        <div
+          style={{
+            background: '#dc2626',
+            color: '#ffffff',
+            fontSize: 13,
+            fontWeight: 800,
+            padding: '9px 14px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            zIndex: 700,
+          }}
+        >
+          <span>{alarmBanner}</span>
+          <button
+            type="button"
+            onClick={() => setAlarmBanner(null)}
+            style={{
+              border: 'none',
+              background: 'rgba(255,255,255,0.2)',
+              color: '#ffffff',
+              borderRadius: 6,
+              padding: '2px 7px',
+              fontSize: 11,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            Tamam
+          </button>
         </div>
       )}
 
@@ -441,9 +534,71 @@ export const RiderView: React.FC<RiderViewProps> = ({
                 </span>
                 <strong style={{ fontSize: 14 }}>{selectedRoute.name[language]}</strong>
               </div>
-              <span style={{ fontSize: 12, fontWeight: 700, color: '#16a34a' }}>
-                • {lineVehicles.length} {t.activeVehicles}
-              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: '#16a34a' }}>
+                  • {lineVehicles.length} {t.activeVehicles}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (alarmLineId === selectedRoute.id) {
+                      setAlarmLineId(null);
+                      setAlarmBanner(null);
+                    } else {
+                      setAlarmLineId(selectedRoute.id);
+                      const eta = nearestEta ?? 2;
+                      setAlarmBanner(
+                        `🔔 Alarm kuruldu! Hat ${selectedRoute.code} ≤2 dk yaklaşınca "Hadi çık, dolmuş kaçıyor!" diye uyaracak.`
+                      );
+                      playDolmusAlarm(selectedRoute.code, eta);
+                    }
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    border: 'none',
+                    background: alarmLineId === selectedRoute.id ? '#dc2626' : '#fef3c7',
+                    color: alarmLineId === selectedRoute.id ? '#ffffff' : '#92400e',
+                    fontSize: 11,
+                    fontWeight: 800,
+                    padding: '4px 9px',
+                    borderRadius: 999,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {alarmLineId === selectedRoute.id ? <BellRing size={12} /> : <Bell size={12} />}
+                  <span>
+                    {alarmLineId === selectedRoute.id ? 'Alarm Açık' : 'Yaklaşınca Uyar'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  title="Sesli Uyarıyı Test Et"
+                  onClick={() => {
+                    const eta = nearestEta ?? 1;
+                    setAlarmBanner(
+                      `🚌 HADİ ÇIK, DOLMUŞ KAÇIYOR! Hat ${selectedRoute.code} ~${eta} dk içinde geliyor!`
+                    );
+                    playDolmusAlarm(selectedRoute.code, eta);
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 3,
+                    border: '1px solid #cbd5e1',
+                    background: '#ffffff',
+                    color: '#0f4c81',
+                    fontSize: 10,
+                    fontWeight: 800,
+                    padding: '4px 7px',
+                    borderRadius: 999,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Volume2 size={11} /> Test
+                </button>
+              </div>
             </div>
 
             <div className="route-meta-grid">
