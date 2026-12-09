@@ -46,24 +46,61 @@ function buildDepartureTimes(first: string, last: string, headway: number, offse
   return list;
 }
 
+function parseTimeFromQuery(rawQuery: string): { absMin: number; label: string } | null {
+  const q = normalizeTr(rawQuery);
+  const fullMatch = q.match(/\b([01]?\d|2[0-3])[.:]([0-5]\d)\b/);
+  if (fullMatch) {
+    const h = Number(fullMatch[1]);
+    const m = Number(fullMatch[2]);
+    return { absMin: h * 60 + m, label: formatMinutes(h * 60 + m) };
+  }
+  const hourOnly = q.match(/(?:saat\s*|\b)([01]?\d|2[0-3])(?:'?(?:de|da|te|ta))\b/);
+  if (hourOnly) {
+    const h = Number(hourOnly[1]);
+    return { absMin: h * 60, label: formatMinutes(h * 60) };
+  }
+  return null;
+}
+
+function getStopOffsetMinutes(route: DolmusRoute, query: string): { stopName: string; offsetMin: number } | null {
+  const q = normalizeTr(query);
+  const tokens = q.split(/\s+/).filter((w) => w.length >= 4);
+  const ignore = new Set(['saat', 'sabah', 'aksam', 'araba', 'dolmus', 'hastane', 'hastaneye', 'kacta', 'gececek', 'onunden', 'kusadasi']);
+  const meaningful = tokens.filter((t) => !ignore.has(t)).map((t) => t.slice(0, 5));
+  if (meaningful.length === 0) return null;
+
+  for (let i = 0; i < route.stops.length; i += 1) {
+    const stop = route.stops[i];
+    const stopHay = normalizeTr(`${stop.name} ${stop.landmark ?? ''}`);
+    if (meaningful.some((stem) => stopHay.includes(stem))) {
+      // Approx ~4 min per intermediate stop from terminal
+      return { stopName: stop.name, offsetMin: i * 4 };
+    }
+  }
+  return null;
+}
+
 function matchRoutesByNaturalQuery(rawQuery: string, language: Language): DolmusRoute[] {
   const q = normalizeTr(rawQuery);
   if (!q) return [];
 
-  // Direct line number match (e.g. "1 numara", "hat 2", "5")
-  const lineNumMatch = q.match(/(?:hat\s*)?([1-8])(?:\s*numara)?/);
-  const matchedIds = new Set<string>();
-  if (lineNumMatch) {
-    matchedIds.add(lineNumMatch[1]);
-  }
+  // Strip time tokens like 8.00 / 08:00 before line-number check so "8.00'de" doesn't match Hat 8!
+  const qWithoutTimes = q.replace(/\b([01]?\d|2[0-3])[.:]([0-5]\d)\b/g, ' ').replace(/\b\d+'?(?:de|da|te|ta)\b/g, ' ');
+  const lineNumMatch = qWithoutTimes.match(/(?:hat\s*|numara\s*)?([1-8])(?:\s*numara)?/);
+  const explicitLineId = lineNumMatch ? lineNumMatch[1] : null;
 
-  // Token/stem matching for Turkish natural queries like "hastaneye gitmek istiyorum ilk araba kaçta"
-  const tokens = q.split(/\s+/).filter((w) => w.length >= 3);
-  const stems = tokens.map((w) => (w.length > 6 ? w.slice(0, 6) : w.length > 4 ? w.slice(0, 4) : w));
-  const ignoreWords = new Set(['saat', 'kac', 'kacta', 'sabah', 'aksam', 'araba', 'dolmus', 'ilk', 'son', 'gitmek', 'istiyorum', 'nerede', 'var', 'mi', 'numara', 'soyler', 'misin']);
+  const tokens = qWithoutTimes.split(/\s+/).filter((w) => w.length >= 3);
+  const ignoreWords = new Set([
+    'saat', 'kac', 'kacta', 'sabah', 'aksam', 'araba', 'dolmus', 'ilk', 'son',
+    'gitmek', 'istiyorum', 'nerede', 'var', 'mi', 'numara', 'soyler', 'misin',
+    'onunden', 'gececek', 'kusadasi', 'icin',
+  ]);
+  const stems = tokens
+    .filter((t) => !ignoreWords.has(t))
+    .map((w) => (w.length > 6 ? w.slice(0, 6) : w.length > 4 ? w.slice(0, 4) : w));
 
-  return KUSADASI_ROUTES.filter((route) => {
-    if (matchedIds.has(route.id)) return true;
+  const scored = KUSADASI_ROUTES.map((route) => {
+    let score = explicitLineId === route.id ? 3 : 0;
     const haystack = normalizeTr(
       [
         route.name[language],
@@ -73,9 +110,16 @@ function matchRoutesByNaturalQuery(rawQuery: string, language: Language): Dolmus
         ...route.stops.map((s) => s.name),
       ].join(' ')
     );
-    if (haystack.includes(q)) return true;
-    return stems.some((stem, idx) => !ignoreWords.has(tokens[idx]) && stem.length >= 3 && haystack.includes(stem));
-  });
+    if (qWithoutTimes.trim() && haystack.includes(qWithoutTimes.trim())) score += 5;
+    stems.forEach((stem) => {
+      if (stem.length >= 3 && haystack.includes(stem)) score += 1;
+    });
+    return { route, score };
+  })
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score);
+
+  return scored.map((s) => s.route);
 }
 
 export const RiderView: React.FC<RiderViewProps> = ({
@@ -93,6 +137,7 @@ export const RiderView: React.FC<RiderViewProps> = ({
   const [isVoiceSearching, setIsVoiceSearching] = useState(false);
   const [focusedSponsor, setFocusedSponsor] = useState<Sponsor | null>(null);
   const [scheduleDir, setScheduleDir] = useState<'outbound' | 'inbound'>('outbound');
+  const [customTime, setCustomTime] = useState<string>('');
   const [showFullSchedule, setShowFullSchedule] = useState(false);
   const voiceSearchRef = useRef<SpeechRecognitionLike | null>(null);
   const lastImpressedKeyRef = useRef<string>('');
@@ -101,6 +146,8 @@ export const RiderView: React.FC<RiderViewProps> = ({
     () => KUSADASI_ROUTES.find((r) => r.id === selectedLineId) ?? null,
     [selectedLineId]
   );
+
+  const parsedQueryTime = useMemo(() => parseTimeFromQuery(searchQuery), [searchQuery]);
 
   const searchMatches = useMemo(() => {
     return matchRoutesByNaturalQuery(searchQuery, language);
@@ -166,16 +213,16 @@ export const RiderView: React.FC<RiderViewProps> = ({
       offset
     );
     const now = new Date();
-    let nowAbs = now.getHours() * 60 + now.getMinutes();
+    let nowAbs = customTime ? toMinutes(customTime) : now.getHours() * 60 + now.getMinutes();
     const firstAbs = allSlots[0]?.absMin ?? 390;
-    if (nowAbs < firstAbs && now.getHours() < 4) {
+    if (!customTime && nowAbs < firstAbs && now.getHours() < 4) {
       nowAbs += 1440;
     }
     const upcoming = allSlots.filter((s) => s.absMin >= nowAbs);
     const nextFive = upcoming.slice(0, 5);
     const nextAbs = nextFive[0]?.absMin ?? null;
     return { allSlots, nextFive, nextAbs, nowAbs };
-  }, [selectedRoute, scheduleDir]);
+  }, [selectedRoute, scheduleDir, customTime]);
 
   const handleSponsorClick = (sponsor: Sponsor) => {
     onRecordClick(sponsor.id);
@@ -237,35 +284,59 @@ export const RiderView: React.FC<RiderViewProps> = ({
 
           {searchMatches.length > 0 && (
             <div className="search-results-dropdown">
-              {searchMatches.map((route) => (
-                <button
-                  key={route.id}
-                  type="button"
-                  className="search-result-row"
-                  onClick={() => {
-                    onSelectLine(route.id);
-                    setSearchQuery('');
-                  }}
-                >
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span
-                        className="route-pill"
-                        style={{ background: route.color, padding: '2px 8px', fontSize: 11 }}
-                      >
-                        {t.linePrefix} {route.code}
+              {searchMatches.map((route) => {
+                const stopHint = getStopOffsetMinutes(route, searchQuery);
+                const passTimes = parsedQueryTime
+                  ? buildDepartureTimes(
+                      route.firstDeparture,
+                      route.lastDeparture,
+                      route.headwayMinutes,
+                      stopHint?.offsetMin ?? 0
+                    )
+                      .filter((s) => s.absMin >= parsedQueryTime.absMin - 10)
+                      .slice(0, 3)
+                      .map((s) => s.label)
+                  : [];
+
+                return (
+                  <button
+                    key={route.id}
+                    type="button"
+                    className="search-result-row"
+                    onClick={() => {
+                      onSelectLine(route.id);
+                      if (parsedQueryTime) {
+                        setCustomTime(parsedQueryTime.label);
+                      }
+                      setSearchQuery('');
+                    }}
+                  >
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span
+                          className="route-pill"
+                          style={{ background: route.color, padding: '2px 8px', fontSize: 11 }}
+                        >
+                          {t.linePrefix} {route.code}
+                        </span>
+                        <span style={{ fontSize: 13, fontWeight: 700 }}>{route.destination}</span>
+                      </div>
+                      <span style={{ fontSize: 11, color: '#475569' }}>
+                        İlk: <strong>{route.firstDeparture}</strong> • Son: <strong>{route.lastDeparture}</strong> • {route.headwayMinutes} {t.everyMin}
                       </span>
-                      <span style={{ fontSize: 13, fontWeight: 700 }}>{route.destination}</span>
+                      {parsedQueryTime && passTimes.length > 0 && (
+                        <span style={{ fontSize: 11, color: '#0f4c81', fontWeight: 700 }}>
+                          ⏰ {parsedQueryTime.label} civarı {stopHint ? `${stopHint.stopName} geçişi` : 'kalkış'}:{' '}
+                          {passTimes.join(', ')}
+                        </span>
+                      )}
                     </div>
-                    <span style={{ fontSize: 11, color: '#475569' }}>
-                      İlk: <strong>{route.firstDeparture}</strong> • Son: <strong>{route.lastDeparture}</strong> • {route.headwayMinutes} {t.everyMin}
+                    <span style={{ fontSize: 11, color: '#0284c7', fontWeight: 700 }}>
+                      {route.headwayMinutes} {t.min}
                     </span>
-                  </div>
-                  <span style={{ fontSize: 11, color: '#0284c7', fontWeight: 700 }}>
-                    {route.headwayMinutes} {t.min}
-                  </span>
-                </button>
-              ))}
+                  </button>
+                );
+              })}
             </div>
           )}
 
@@ -364,6 +435,30 @@ export const RiderView: React.FC<RiderViewProps> = ({
                     </span>
                   </div>
                   <div className="schedule-dir-tabs">
+                    <input
+                      type="time"
+                      aria-label="Saat Seç"
+                      value={customTime}
+                      onChange={(e) => setCustomTime(e.target.value)}
+                      style={{
+                        border: '1px solid #cbd5e1',
+                        borderRadius: 999,
+                        padding: '2px 7px',
+                        fontSize: 10,
+                        fontWeight: 700,
+                        background: customTime ? '#e0f2fe' : '#ffffff',
+                        color: '#0f4c81',
+                      }}
+                    />
+                    {customTime && (
+                      <button
+                        type="button"
+                        className="dir-tab"
+                        onClick={() => setCustomTime('')}
+                      >
+                        Şimdi
+                      </button>
+                    )}
                     <button
                       type="button"
                       className={`dir-tab ${scheduleDir === 'outbound' ? 'active' : ''}`}
