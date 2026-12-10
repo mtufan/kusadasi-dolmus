@@ -18,6 +18,7 @@ export interface RouteStop {
 export interface DolmusRoute {
   id: string;
   code: string;
+  bandLabel?: string;
   name: Record<Language, string>;
   color: string;
   origin: string;

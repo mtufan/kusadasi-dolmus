@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Megaphone, Pause, Play, Plus, Radio, Trash2 } from 'lucide-react';
+import { Megaphone, Pause, Play, Plus, Radio, Sparkles, Trash2 } from 'lucide-react';
+import { FeatureFlags } from '../config/features';
 import { KUSADASI_ROUTES } from '../data/kusadasiRoutes';
 import { TRANSLATIONS } from '../data/i18n';
 import { GpsProviderInfo, Language, LiveVehicle, Sponsor, SponsorCategory } from '../types';
@@ -12,6 +13,8 @@ interface AdminViewProps {
   providerInfo: GpsProviderInfo;
   simSpeed: number;
   simPaused: boolean;
+  features: FeatureFlags;
+  onToggleFeature: (key: keyof FeatureFlags) => void;
   onChangeSimSpeed: (speed: number) => void;
   onToggleSimPaused: () => void;
   onUpdateAnnouncement: (text: string) => void;
@@ -28,6 +31,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
   providerInfo,
   simSpeed,
   simPaused,
+  features,
+  onToggleFeature,
   onChangeSimSpeed,
   onToggleSimPaused,
   onUpdateAnnouncement,
@@ -121,6 +126,36 @@ export const AdminView: React.FC<AdminViewProps> = ({
           <div className="kpi-value" style={{ color: '#0369a1' }}>
             70.000 ₺
           </div>
+        </div>
+      </div>
+
+      {/* Removable Premium Modules (Sales Pitch Demo Toggle) */}
+      <div className="panel-card" style={{ borderLeft: '4px solid #0284c7' }}>
+        <div className="panel-heading">
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <Sparkles size={16} color="#0284c7" /> Premium Modüller (Satış Demoları)
+          </span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <div>
+            <div style={{ fontSize: 13, fontWeight: 700 }}>Anında Sesli Dolmuş Asistanı ("Dolmuşa Sor")</div>
+            <div style={{ fontSize: 11, color: '#64748b' }}>
+              Sıfır sunucu/token maliyetiyle telefonda anında çalışır. Toplantıda temel paketten ayrı pahalı modül olarak gösterilebilir (?asistan=0).
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => onToggleFeature('instantVoiceAssistant')}
+            style={{
+              background: features.instantVoiceAssistant ? '#dcfce7' : '#f1f5f9',
+              color: features.instantVoiceAssistant ? '#166534' : '#475569',
+              fontWeight: 800,
+              padding: '7px 14px',
+            }}
+          >
+            {features.instantVoiceAssistant ? 'Açık (Premium)' : 'Kapalı (Temel Paket)'}
+          </button>
         </div>
       </div>
 

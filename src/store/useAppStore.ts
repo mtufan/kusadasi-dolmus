@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
+import { DEFAULT_FEATURES, FeatureFlags } from '../config/features';
 import { INITIAL_SPONSORS } from '../data/sponsors';
 import { AppTab, Language, Sponsor } from '../types';
 
 const SPONSORS_KEY = 'kusadasi_dolmus_sponsors_v1';
 const ANNOUNCEMENT_KEY = 'kusadasi_dolmus_announcement_v1';
+const FEATURES_KEY = 'kusadasi_dolmus_features_v1';
 
 function loadInitialSponsors(): Sponsor[] {
   try {
@@ -43,6 +45,26 @@ function getQueryDefaults(): { lineId: string | null; lang: Language } {
   }
 }
 
+function loadInitialFeatures(): FeatureFlags {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const asistanParam = params.get('asistan');
+    if (asistanParam === '0' || asistanParam === '1') {
+      const next = { ...DEFAULT_FEATURES, instantVoiceAssistant: asistanParam === '1' };
+      localStorage.setItem(FEATURES_KEY, JSON.stringify(next));
+      return next;
+    }
+    const raw = localStorage.getItem(FEATURES_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<FeatureFlags>;
+      return { ...DEFAULT_FEATURES, ...parsed };
+    }
+  } catch {
+    // ignore
+  }
+  return DEFAULT_FEATURES;
+}
+
 export function useAppStore() {
   const defaults = getQueryDefaults();
   const [activeTab, setActiveTab] = useState<AppTab>('rider');
@@ -50,6 +72,19 @@ export function useAppStore() {
   const [selectedLineId, setSelectedLineId] = useState<string | null>(defaults.lineId);
   const [sponsors, setSponsors] = useState<Sponsor[]>(loadInitialSponsors);
   const [announcement, setAnnouncement] = useState<string>(loadInitialAnnouncement);
+  const [features, setFeatures] = useState<FeatureFlags>(loadInitialFeatures);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(FEATURES_KEY, JSON.stringify(features));
+    } catch {
+      // ignore
+    }
+  }, [features]);
+
+  const toggleFeature = useCallback((key: keyof FeatureFlags) => {
+    setFeatures((prev) => ({ ...prev, [key]: !prev[key] }));
+  }, []);
 
   useEffect(() => {
     try {
@@ -115,5 +150,7 @@ export function useAppStore() {
     recordClick,
     announcement,
     setAnnouncement,
+    features,
+    toggleFeature,
   };
 }

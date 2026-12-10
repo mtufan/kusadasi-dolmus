@@ -3,13 +3,22 @@ import { Bell, BellRing, Bus, CalendarClock, ChevronDown, ChevronUp, Clock, MapP
 import { KUSADASI_ROUTES } from '../data/kusadasiRoutes';
 import { TRANSLATIONS } from '../data/i18n';
 import {
+  buildDepartureTimes,
+  computeStopsWithTiming,
+  formatMinutes,
+  getStopOffsetMinutes,
+  matchRoutesByNaturalQuery,
+  parseTimeFromQuery,
+  toMinutes,
+} from '../services/routeTiming';
+import {
   extractCleanTranscript,
   getSpeechRecognitionCtor,
   isAndroidBrowser,
-  normalizeTr,
   SpeechRecognitionLike,
 } from '../services/speechHelper';
-import { DolmusRoute, Language, LiveVehicle, Sponsor } from '../types';
+import { Language, LiveVehicle, Sponsor } from '../types';
+import { InstantVoiceAssistant } from './InstantVoiceAssistant';
 import { KusadasiMap } from './KusadasiMap';
 
 interface RiderViewProps {
@@ -19,147 +28,9 @@ interface RiderViewProps {
   sponsors: Sponsor[];
   language: Language;
   announcement: string;
+  enableVoiceAssistant: boolean;
   onRecordImpression: (ids: string[]) => void;
   onRecordClick: (id: string) => void;
-}
-
-function toMinutes(hhmm: string): number {
-  const [h, m] = hhmm.split(':').map(Number);
-  return h * 60 + m;
-}
-
-function formatMinutes(totalMin: number): string {
-  const norm = ((totalMin % 1440) + 1440) % 1440;
-  const h = Math.floor(norm / 60);
-  const m = norm % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-}
-
-function buildDepartureTimes(first: string, last: string, headway: number, offsetMinutes = 0): Array<{ label: string; absMin: number }> {
-  const start = toMinutes(first) + offsetMinutes;
-  let end = toMinutes(last) + offsetMinutes;
-  if (end < start) end += 1440; // past midnight e.g. 01:00
-  const list: Array<{ label: string; absMin: number }> = [];
-  for (let m = start; m <= end; m += headway) {
-    list.push({ label: formatMinutes(m), absMin: m });
-  }
-  return list;
-}
-
-function parseTimeFromQuery(rawQuery: string): { absMin: number; label: string } | null {
-  const q = rawQuery.toLocaleLowerCase('tr-TR').replace(/\u0307/g, '');
-  const fullMatch = q.match(/\b([01]?\d|2[0-3])[.:]([0-5]\d)\b/);
-  if (fullMatch) {
-    const h = Number(fullMatch[1]);
-    const m = Number(fullMatch[2]);
-    return { absMin: h * 60 + m, label: formatMinutes(h * 60 + m) };
-  }
-  const halfMatch = q.match(/\b([01]?\d|2[0-3])\s*buçuk/);
-  if (halfMatch) {
-    const h = Number(halfMatch[1]);
-    return { absMin: h * 60 + 30, label: formatMinutes(h * 60 + 30) };
-  }
-  const hourOnly = q.match(/(?:saat\s*|\b)([01]?\d|2[0-3])(?:'?(?:de|da|te|ta))\b|\bsaat\s*([01]?\d|2[0-3])\b/);
-  if (hourOnly) {
-    const h = Number(hourOnly[1] ?? hourOnly[2]);
-    return { absMin: h * 60, label: formatMinutes(h * 60) };
-  }
-  return null;
-}
-
-function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const R = 6371;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLng = ((lng2 - lng1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(a));
-}
-
-function computeStopsWithTiming(
-  route: DolmusRoute,
-  direction: 'outbound' | 'inbound'
-): Array<{ id: string; name: string; minutesFromStart: number }> {
-  const ordered = direction === 'outbound' ? route.stops : [...route.stops].reverse();
-  let cumMinutes = 0;
-  return ordered.map((stop, idx) => {
-    if (idx > 0) {
-      const prev = ordered[idx - 1];
-      const distKm = haversineKm(prev.lat, prev.lng, stop.lat, stop.lng);
-      const stepMin = Math.max(2, Math.round(((distKm * 1.4) / 21) * 60));
-      cumMinutes += stepMin;
-    }
-    return {
-      id: stop.id,
-      name: stop.name,
-      minutesFromStart: cumMinutes,
-    };
-  });
-}
-
-function getStopOffsetMinutes(route: DolmusRoute, query: string): { stopName: string; offsetMin: number } | null {
-  const q = normalizeTr(query);
-  const tokens = q.split(/\s+/).filter((w) => w.length >= 4);
-  const ignore = new Set([
-    'saat', 'sabah', 'aksam', 'araba', 'dolmus', 'hastane', 'hastaneden', 'hastaneye',
-    'kacta', 'gececek', 'onunden', 'kusadasi', 'kalkista', 'dakika', 'dakikada', 'olur', 'numara',
-  ]);
-  const meaningful = tokens.filter((t) => !ignore.has(t)).map((t) => t.slice(0, 5));
-  if (meaningful.length === 0) return null;
-
-  const timed = computeStopsWithTiming(route, 'outbound');
-  for (let i = 0; i < route.stops.length; i += 1) {
-    const stop = route.stops[i];
-    const stopHay = normalizeTr(`${stop.name} ${stop.landmark ?? ''}`);
-    if (meaningful.some((stem) => stopHay.includes(stem))) {
-      return { stopName: stop.name, offsetMin: timed[i]?.minutesFromStart ?? i * 4 };
-    }
-  }
-  return null;
-}
-
-function matchRoutesByNaturalQuery(rawQuery: string, language: Language): DolmusRoute[] {
-  const q = normalizeTr(rawQuery);
-  if (!q) return [];
-
-  // Strip time tokens like 8.00 / 08:00 before line-number check so "8.00'de" doesn't match Hat 8!
-  const qWithoutTimes = q.replace(/\b([01]?\d|2[0-3])[.:]([0-5]\d)\b/g, ' ').replace(/\b\d+'?(?:de|da|te|ta)\b/g, ' ');
-  const lineNumMatch = qWithoutTimes.match(/(?:hat\s*|numara\s*)?([1-8])(?:\s*numara)?/);
-  const explicitLineId = lineNumMatch ? lineNumMatch[1] : null;
-
-  const tokens = qWithoutTimes.split(/\s+/).filter((w) => w.length >= 3);
-  const ignoreWords = new Set([
-    'saat', 'kac', 'kacta', 'sabah', 'aksam', 'araba', 'dolmus', 'ilk', 'son',
-    'gitmek', 'istiyorum', 'nerede', 'var', 'mi', 'numara', 'soyler', 'misin',
-    'onunden', 'gececek', 'kusadasi', 'icin', 'kalkista', 'dakika', 'dakikada', 'olur',
-    'nereden', 'gidecek', 'gidiyor', 'sordugumda', 'sure', 'azaldiginda', 'bana', 'hadi', 'kaciyor',
-  ]);
-  const stems = tokens
-    .filter((t) => !ignoreWords.has(t))
-    .map((w) => (w.length > 6 ? w.slice(0, 6) : w.length > 4 ? w.slice(0, 4) : w));
-
-  const scored = KUSADASI_ROUTES.map((route) => {
-    let score = explicitLineId === route.id ? 3 : 0;
-    const haystack = normalizeTr(
-      [
-        route.name[language],
-        route.origin,
-        route.destination,
-        ...route.landmarks,
-        ...route.stops.map((s) => s.name),
-      ].join(' ')
-    );
-    if (qWithoutTimes.trim() && haystack.includes(qWithoutTimes.trim())) score += 5;
-    stems.forEach((stem) => {
-      if (stem.length >= 3 && haystack.includes(stem)) score += 1;
-    });
-    return { route, score };
-  })
-    .filter((entry) => entry.score > 0)
-    .sort((a, b) => b.score - a.score);
-
-  return scored.map((s) => s.route);
 }
 
 function playDolmusAlarm(lineCode: string, etaMinutes: number): void {
@@ -205,6 +76,7 @@ export const RiderView: React.FC<RiderViewProps> = ({
   sponsors,
   language,
   announcement,
+  enableVoiceAssistant,
   onRecordImpression,
   onRecordClick,
 }) => {
@@ -444,13 +316,16 @@ export const RiderView: React.FC<RiderViewProps> = ({
                     }}
                   >
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         <span
                           className="route-pill"
                           style={{ background: route.color, padding: '2px 8px', fontSize: 11 }}
                         >
                           {t.linePrefix} {route.code}
                         </span>
+                        {route.bandLabel && (
+                          <span className="band-label-pill">{route.bandLabel}</span>
+                        )}
                         <span style={{ fontSize: 13, fontWeight: 700 }}>{route.destination}</span>
                       </div>
                       <span style={{ fontSize: 11, color: '#475569' }}>
@@ -532,6 +407,9 @@ export const RiderView: React.FC<RiderViewProps> = ({
                 <span className="route-pill" style={{ background: selectedRoute.color }}>
                   <Bus size={14} /> {t.linePrefix} {selectedRoute.code}
                 </span>
+                {selectedRoute.bandLabel && (
+                  <span className="band-label-pill">{selectedRoute.bandLabel}</span>
+                )}
                 <strong style={{ fontSize: 14 }}>{selectedRoute.name[language]}</strong>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -831,6 +709,25 @@ export const RiderView: React.FC<RiderViewProps> = ({
           </div>
         )}
       </div>
+
+      {enableVoiceAssistant && (
+        <InstantVoiceAssistant
+          vehicles={vehicles}
+          selectedLineId={selectedLineId}
+          onSelectLine={(id) => onSelectLine(id)}
+          onEnableAlarm={(id) => {
+            onSelectLine(id);
+            setAlarmLineId(id);
+            const target = vehicles.filter((v) => v.lineId === id);
+            const eta = target.length > 0 ? Math.min(...target.map((v) => v.etaMinutes)) : 2;
+            const rt = KUSADASI_ROUTES.find((r) => r.id === id);
+            setAlarmBanner(
+              `🔔 Alarm kuruldu! Hat ${rt?.code ?? id} ≤2 dk yaklaşınca "Hadi çık, dolmuş kaçıyor!" diye uyaracak.`
+            );
+            playDolmusAlarm(rt?.code ?? id, eta);
+          }}
+        />
+      )}
     </div>
   );
 };

@@ -41,12 +41,13 @@ export const KUSADASI_ROUTES: DolmusRoute[] = [
   {
     id: '2',
     code: '2',
+    bandLabel: 'Kırmızı Hat',
     name: {
       tr: '2 Numara • Hastane – Beyazgül',
       en: 'Line 2 • State Hospital – Beyazgül',
       de: 'Linie 2 • Krankenhaus – Beyazgül',
     },
-    color: '#0d9488',
+    color: '#dc2626',
     origin: 'Devlet Hastanesi',
     destination: 'Beyazgül / Nuralkent',
     fareFull: 30,
@@ -54,7 +55,7 @@ export const KUSADASI_ROUTES: DolmusRoute[] = [
     firstDeparture: '06:45',
     lastDeparture: '22:45',
     headwayMinutes: 15,
-    landmarks: ['Devlet Hastanesi', 'Üniversite', 'Merkez', 'Beyazgül', 'Nuralkent', 'Kuşadası İlkokulu', 'İlköğretim', 'İlkokul'],
+    landmarks: ['Devlet Hastanesi', 'Üniversite', 'Merkez', 'Beyazgül', 'Nuralkent', 'Kuşadası İlkokulu', 'İlköğretim', 'İlkokul', 'Kırmızı', 'Kırmızı Hat'],
     stops: [
       { id: '2-1', name: 'Kuşadası Devlet Hastanesi', lat: 37.8468, lng: 27.2689, landmark: 'Hastane' },
       { id: '2-2', name: 'ADÜ Turizm Fakültesi', lat: 37.8535, lng: 27.2695, landmark: 'Üniversite' },
@@ -75,12 +76,13 @@ export const KUSADASI_ROUTES: DolmusRoute[] = [
   {
     id: '3',
     code: '3',
+    bandLabel: 'Kırmızı Hat',
     name: {
       tr: '3 Numara • Hastane – Yağcıkent',
       en: 'Line 3 • Hospital – Yağcıkent',
       de: 'Linie 3 • Krankenhaus – Yağcıkent',
     },
-    color: '#7c3aed',
+    color: '#b91c1c',
     origin: 'Devlet Hastanesi',
     destination: 'Denizcilik Lisesi / Yağcıkent',
     fareFull: 30,
@@ -88,7 +90,7 @@ export const KUSADASI_ROUTES: DolmusRoute[] = [
     firstDeparture: '06:45',
     lastDeparture: '22:30',
     headwayMinutes: 15,
-    landmarks: ['Devlet Hastanesi', 'Denizcilik Lisesi', 'Yağcıkent', 'Türkmen', 'Kuşadası İlkokulu', 'Cumhuriyet İlkokulu', 'Rahime Bilici', 'İlköğretim'],
+    landmarks: ['Devlet Hastanesi', 'Denizcilik Lisesi', 'Yağcıkent', 'Türkmen', 'Kuşadası İlkokulu', 'Cumhuriyet İlkokulu', 'Rahime Bilici', 'İlköğretim', 'Kırmızı', 'Kırmızı Hat'],
     stops: [
       { id: '3-1', name: 'Devlet Hastanesi', lat: 37.8468, lng: 27.2689 },
       { id: '3-2b', name: 'Kuşadası İlkokulu / Rahime Bilici İlköğretim', lat: 37.8555, lng: 27.2625, landmark: 'Kuşadası İlkokulu' },
@@ -181,12 +183,13 @@ export const KUSADASI_ROUTES: DolmusRoute[] = [
   {
     id: '6',
     code: '6',
+    bandLabel: 'Kırmızı Hat',
     name: {
       tr: '6 Numara • Merkez – Long Beach (Sahil)',
       en: 'Line 6 • Center – Long Beach (Coast)',
       de: 'Linie 6 • Zentrum – Long Beach (Küste)',
     },
-    color: '#ea580c',
+    color: '#e11d48',
     origin: 'Merkez / Otogar',
     destination: 'Sahil Siteleri (Long Beach)',
     fareFull: 35,
@@ -194,7 +197,7 @@ export const KUSADASI_ROUTES: DolmusRoute[] = [
     firstDeparture: '06:45',
     lastDeparture: '00:00',
     headwayMinutes: 8,
-    landmarks: ['Long Beach', 'Sahil Siteleri', 'Otogar', 'Karaova', 'Aqua Park'],
+    landmarks: ['Long Beach', 'Sahil Siteleri', 'Otogar', 'Karaova', 'Aqua Park', 'Kırmızı', 'Kırmızı Hat'],
     stops: [
       { id: '6-1', name: 'Merkez', lat: 37.8578, lng: 27.2608 },
       { id: '6-2', name: 'Kuşadası Otogar', lat: 37.8442, lng: 27.2641, landmark: 'Otogar' },

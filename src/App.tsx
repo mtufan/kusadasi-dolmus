@@ -25,6 +25,8 @@ export const App: React.FC = () => {
     recordClick,
     announcement,
     setAnnouncement,
+    features,
+    toggleFeature,
   } = useAppStore();
 
   const t = TRANSLATIONS[language];
@@ -108,6 +110,7 @@ export const App: React.FC = () => {
             sponsors={sponsors}
             language={language}
             announcement={announcement}
+            enableVoiceAssistant={features.instantVoiceAssistant}
             onRecordImpression={recordImpression}
             onRecordClick={recordClick}
           />
@@ -124,6 +127,8 @@ export const App: React.FC = () => {
             providerInfo={providerInfo}
             simSpeed={simSpeed}
             simPaused={simPaused}
+            features={features}
+            onToggleFeature={toggleFeature}
             onChangeSimSpeed={handleChangeSimSpeed}
             onToggleSimPaused={handleToggleSimPaused}
             onUpdateAnnouncement={setAnnouncement}

@@ -1131,3 +1131,55 @@ body,
   color: #0284c7;
   margin-top: 2px;
 }
+
+
+/* Kırmızı Hat badge & Instant Voice Q&A FAB */
+.band-label-pill {
+  font-size: 10px;
+  font-weight: 800;
+  color: #b91c1c;
+  background: #fee2e2;
+  border: 1px solid #fecaca;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.instant-qa-fab {
+  position: fixed;
+  left: 14px;
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  z-index: 1180;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: none;
+  background: linear-gradient(135deg, #0f4c81 0%, #0284c7 100%);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 11px 15px;
+  border-radius: 999px;
+  box-shadow: 0 8px 22px rgba(2, 132, 199, 0.36);
+  cursor: pointer;
+}
+
+.instant-answer-card {
+  background: linear-gradient(180deg, #f0f9ff 0%, #ffffff 100%);
+  border: 1.5px solid #38bdf8;
+  border-radius: 14px;
+  padding: 14px;
+}
+
+.instant-answer-headline {
+  font-size: 16px;
+  font-weight: 800;
+  color: #0f4c81;
+  line-height: 1.35;
+}
+
+.instant-answer-detail {
+  font-size: 12px;
+  color: #475569;
+  margin-top: 6px;
+}
