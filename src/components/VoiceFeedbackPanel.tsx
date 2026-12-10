@@ -56,7 +56,7 @@ function getSpeechErrorHint(): string {
 
 function getNextQueueCheck(now = new Date()): { minutesLeft: number; nextTimeLabel: string } {
   const min = now.getMinutes();
-  const minutesLeft = 10 - (min % 10);
+  const minutesLeft = 60 - min;
   const nextDate = new Date(now.getTime() + minutesLeft * 60_000);
   const hh = String(nextDate.getHours()).padStart(2, '0');
   const mm = String(nextDate.getMinutes()).padStart(2, '0');
@@ -318,7 +318,7 @@ export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
             >
               <Clock size={14} />
               <span>
-                Öneriler her 10 dk'da bir işlenir • Sonraki kontrol: ~{queueCountdown.minutesLeft} dk
+                Öneriler saatte bir işlenir • Sonraki kontrol: ~{queueCountdown.minutesLeft} dk
                 sonra ({queueCountdown.nextTimeLabel})
               </span>
             </div>
