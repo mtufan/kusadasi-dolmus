@@ -54,6 +54,15 @@ function getSpeechErrorHint(): string {
   return 'Mikrofon başlatılamadı; metin kutusunu kullanabilirsiniz.';
 }
 
+function getNextQueueCheck(now = new Date()): { minutesLeft: number; nextTimeLabel: string } {
+  const min = now.getMinutes();
+  const minutesLeft = 10 - (min % 10);
+  const nextDate = new Date(now.getTime() + minutesLeft * 60_000);
+  const hh = String(nextDate.getHours()).padStart(2, '0');
+  const mm = String(nextDate.getMinutes()).padStart(2, '0');
+  return { minutesLeft, nextTimeLabel: `${hh}:${mm}` };
+}
+
 export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
   activeTab,
   selectedLineId,
@@ -68,6 +77,7 @@ export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [items, setItems] = useState<VoiceFeedbackItem[]>([]);
   const [dismissedBannerId, setDismissedBannerId] = useState<number | null>(null);
+  const [queueCountdown, setQueueCountdown] = useState(() => getNextQueueCheck());
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const speechSupported = useMemo(() => getSpeechRecognitionCtor() !== null, []);
@@ -86,7 +96,13 @@ export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
     if (!token) return;
     loadItems();
     const timer = window.setInterval(loadItems, 5000);
-    return () => window.clearInterval(timer);
+    const countdownTimer = window.setInterval(() => {
+      setQueueCountdown(getNextQueueCheck());
+    }, 15000);
+    return () => {
+      window.clearInterval(timer);
+      window.clearInterval(countdownTimer);
+    };
   }, [token, loadItems]);
 
   useEffect(() => {
@@ -202,8 +218,8 @@ export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
               <>
                 <Clock size={16} />
                 <span>
-                  <strong>{ROLE_LABELS[latestItem.sender_role]}:</strong> Sorunuz alındı — hemen cevap
-                  hazırlanıyor...
+                  <strong>{ROLE_LABELS[latestItem.sender_role]}:</strong> Öneriniz kuyruğa alındı —
+                  bir sonraki kontrol ~{queueCountdown.minutesLeft} dk sonra ({queueCountdown.nextTimeLabel}).
                 </span>
               </>
             )}
@@ -283,6 +299,28 @@ export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
               >
                 <X size={16} />
               </button>
+            </div>
+
+            <div
+              style={{
+                background: '#eff6ff',
+                border: '1px solid #bfdbfe',
+                color: '#1e40af',
+                borderRadius: 10,
+                padding: '7px 10px',
+                fontSize: 11,
+                fontWeight: 700,
+                marginBottom: 12,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <Clock size={14} />
+              <span>
+                Öneriler her 10 dk'da bir işlenir • Sonraki kontrol: ~{queueCountdown.minutesLeft} dk
+                sonra ({queueCountdown.nextTimeLabel})
+              </span>
             </div>
 
             <div className="role-pills-row">
