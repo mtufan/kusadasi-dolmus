@@ -59,7 +59,7 @@ export const TRANSLATIONS: Record<
   }
 > = {
   tr: {
-    appTitle: 'Kuşadası Dolmuş',
+    appTitle: 'Dulmuş yok mu Dulmuş ! lülülü',
     coopSubtitle: 'S.S. 26 Nolu Şehiriçi Kooperatifi • Canlı Takip',
     tabRider: 'Yolcu Haritası',
     tabDriver: 'Şoför Ekranı',
@@ -114,7 +114,7 @@ export const TRANSLATIONS: Record<
     noMoreToday: 'Bugünlük seferler tamamlandı • İlk sefer:',
   },
   en: {
-    appTitle: 'Kuşadası Dolmuş',
+    appTitle: 'Dulmuş yok mu Dulmuş ! lülülü',
     coopSubtitle: 'City Minibus Cooperative #26 • Live Tracker',
     tabRider: 'Rider Map',
     tabDriver: 'Driver View',
@@ -169,7 +169,7 @@ export const TRANSLATIONS: Record<
     noMoreToday: 'Service ended for today • First bus:',
   },
   de: {
-    appTitle: 'Kuşadası Dolmuş',
+    appTitle: 'Dulmuş yok mu Dulmuş ! lülülü',
     coopSubtitle: 'Stadt-Minibus-Genossenschaft Nr. 26 • Live',
     tabRider: 'Fahrgastkarte',
     tabDriver: 'Fahrer',
