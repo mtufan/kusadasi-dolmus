@@ -23,6 +23,29 @@ function getRouteDisplayLabel(route: DolmusRoute): string {
   return route.bandLabel ? `${route.bandLabel} (${route.code} Numara)` : `${route.code} Numara`;
 }
 
+function withTurkishClockSuffix(hhmm: string): string {
+  const minStr = hhmm.split(':')[1] ?? '00';
+  const minNum = Number(minStr);
+  const lastDigit = minNum % 10;
+  // Turkish vowel harmony & consonant softening for clock minutes (00->saat/dakika)
+  if (minStr === '00') {
+    const h = Number(hhmm.split(':')[0] ?? '0') % 10;
+    if (h === 1 || h === 2 || h === 7 || h === 8) return `${hhmm}'de`;
+    if (h === 3 || h === 4 || h === 5) return `${hhmm}'te`;
+    if (h === 6) return `${hhmm}'da`;
+    return `${hhmm}'da`;
+  }
+  if ([1, 2, 7, 8].includes(lastDigit)) return `${hhmm}'de`;
+  if ([3, 4, 5].includes(lastDigit)) return `${hhmm}'te`;
+  if (lastDigit === 6 || lastDigit === 9 || lastDigit === 0) {
+    if (minNum === 20 || minNum === 50) return `${hhmm}'de`;
+    if (minNum === 40) return `${hhmm}'ta`;
+    if (minNum === 10 || minNum === 30) return `${hhmm}'da`;
+    return `${hhmm}'da`;
+  }
+  return `${hhmm}'da`;
+}
+
 function computeLiveEtaToPoint(
   vehicles: LiveVehicle[],
   lineId: string,
@@ -84,9 +107,10 @@ export function answerDolmusQuestion(
   const stopHint = getStopOffsetMinutes(route, rawQuestion);
   const targetClock = parseTimeFromQuery(rawQuestion);
 
-  const asksFirst = /\bilk\b/.test(q);
-  const asksLast = /\bson\b/.test(q);
-  const asksFare = /\b(ucret|fiyat|kac lira|kac para|tl|bilet)\b/.test(q);
+  const words = q.split(/\s+/);
+  const asksFirst = words.some((w) => w === 'ilk' || w === 'ilki');
+  const asksLast = words.some((w) => w === 'son' || w === 'sonuncu');
+  const asksFare = words.some((w) => ['ucret', 'fiyat', 'bilet', 'tl'].includes(w)) || /kac\s*(lira|para)/.test(q);
 
   if (asksFare) {
     return {
@@ -109,8 +133,8 @@ export function answerDolmusQuestion(
       : route.firstDeparture;
     return {
       headline: stopHint
-        ? `${label} sabah ilk seferde ${stopHint.stopName} önünden ${firstAtStop}'de geçer.`
-        : `${label} sabah ilk araç ${route.firstDeparture}'te kalkar.`,
+        ? `${label} sabah ilk seferde ${stopHint.stopName} önünden ${withTurkishClockSuffix(firstAtStop)} geçer.`
+        : `${label} sabah ilk araç ${withTurkishClockSuffix(route.firstDeparture)} kalkar.`,
       detail: `Son sefer ${route.lastDeparture} • Her ${route.headwayMinutes} dakikada bir (${route.origin} → ${route.destination}).`,
       matchedLineId: route.id,
       etaMinutes: null,
@@ -121,7 +145,7 @@ export function answerDolmusQuestion(
 
   if (asksLast && !targetClock) {
     return {
-      headline: `${label} son araç ${route.lastDeparture}'te kalkar.`,
+      headline: `${label} son araç ${withTurkishClockSuffix(route.lastDeparture)} kalkar.`,
       detail: `Sabah ilk sefer ${route.firstDeparture} • Her ${route.headwayMinutes} dakikada bir.`,
       matchedLineId: route.id,
       etaMinutes: null,
@@ -147,7 +171,7 @@ export function answerDolmusQuestion(
       const diff = firstHit.absMin - nowAbs;
       const whereTxt = stopHint ? `${stopHint.stopName} önünden ` : '';
       return {
-        headline: `${label} ${whereTxt}${firstHit.label}'te geçecek${nextHit ? ` (sonraki ${nextHit.label})` : ''}.`,
+        headline: `${label} ${whereTxt}${withTurkishClockSuffix(firstHit.label)} geçecek${nextHit ? ` (sonraki ${nextHit.label})` : ''}.`,
         detail: `${route.origin} → ${route.destination} • ${route.headwayMinutes} dk aralık`,
         matchedLineId: route.id,
         etaMinutes: diff > 0 && diff <= 60 ? diff : null,
@@ -172,7 +196,7 @@ export function answerDolmusQuestion(
         ? `Diğer uygun hat: ${matches.slice(1, 3).map(getRouteDisplayLabel).join(', ')}.`
         : `${route.origin} → ${route.destination} • Her ${route.headwayMinutes} dk.`;
     return {
-      headline: `${label} ${whereTxt}${passClock}'te, yani ${liveEta} dakika sonra geçecek.`,
+      headline: `${label} ${whereTxt}${withTurkishClockSuffix(passClock)}, yani ${liveEta} dakika sonra geçecek.`,
       detail: altLines,
       matchedLineId: route.id,
       etaMinutes: liveEta,
@@ -194,8 +218,8 @@ export function answerDolmusQuestion(
   return {
     headline:
       waitMin !== null && waitMin <= 90
-        ? `${label} ${whereTxt}${nextSlot.label}'te, yani ${waitMin} dakika sonra geçecek.`
-        : `${label} bir sonraki seferi ${nextSlot?.label ?? route.firstDeparture}'te.`,
+        ? `${label} ${whereTxt}${withTurkishClockSuffix(nextSlot.label)}, yani ${waitMin} dakika sonra geçecek.`
+        : `${label} bir sonraki seferi ${withTurkishClockSuffix(nextSlot?.label ?? route.firstDeparture)}.`,
     detail: `İlk ${route.firstDeparture} • Son ${route.lastDeparture} • Her ${route.headwayMinutes} dk`,
     matchedLineId: route.id,
     etaMinutes: waitMin,
