@@ -7,7 +7,7 @@ export const FAMILY_TOKEN = 'aile26-7492';
 const TOKEN_STORAGE_KEY = 'kusadasi_family_token_v1';
 const ROLE_STORAGE_KEY = 'kusadasi_family_role_v1';
 
-export type SenderRole = 'anne' | 'baba' | 'mustafa' | 'timucin';
+export type SenderRole = 'anne' | 'baba' | 'mustafa' | 'tonton' | 'kamile' | 'kaya' | 'timucin';
 export type FeedbackStatus = 'pending' | 'updating' | 'done' | 'error';
 
 export interface VoiceFeedbackItem {
@@ -40,7 +40,15 @@ export function getAuthorizedFamilyToken(): string | null {
 export function getSavedRole(): SenderRole {
   try {
     const raw = localStorage.getItem(ROLE_STORAGE_KEY);
-    if (raw === 'anne' || raw === 'baba' || raw === 'mustafa' || raw === 'timucin') {
+    if (
+      raw === 'anne' ||
+      raw === 'baba' ||
+      raw === 'mustafa' ||
+      raw === 'tonton' ||
+      raw === 'kamile' ||
+      raw === 'kaya' ||
+      raw === 'timucin'
+    ) {
       return raw;
     }
   } catch {

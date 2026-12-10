@@ -38,6 +38,9 @@ const ROLE_LABELS: Record<SenderRole, string> = {
   anne: 'Anne',
   baba: 'Baba',
   mustafa: 'Mustafa',
+  tonton: 'Tonton',
+  kamile: 'Kamile',
+  kaya: 'Kaya',
   timucin: 'Timuçin',
 };
 
@@ -283,7 +286,7 @@ export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
             </div>
 
             <div className="role-pills-row">
-              {(['anne', 'baba', 'mustafa'] as SenderRole[]).map((r) => (
+              {(['anne', 'baba', 'mustafa', 'tonton', 'kamile', 'kaya'] as SenderRole[]).map((r) => (
                 <button
                   key={r}
                   type="button"
