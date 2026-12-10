@@ -39,6 +39,12 @@ export function normalizeTr(input: string): string {
   return input
     .toLocaleLowerCase('tr-TR')
     .replace(/\u0307/g, '')
+    .replace(/ğ/g, 'g')
+    .replace(/ü/g, 'u')
+    .replace(/ş/g, 's')
+    .replace(/ı/g, 'i')
+    .replace(/ö/g, 'o')
+    .replace(/ç/g, 'c')
     .replace(/[.,!?;:'"’]/g, '')
     .replace(/\s+/g, ' ')
     .trim();

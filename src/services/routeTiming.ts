@@ -103,20 +103,29 @@ export function getStopOffsetMinutes(
   if (meaningful.length === 0) return null;
 
   const timed = computeStopsWithTiming(route, 'outbound');
+  let bestMatch: { stopName: string; lat: number; lng: number; offsetMin: number; score: number } | null = null;
   for (let i = 0; i < route.stops.length; i += 1) {
     const stop = route.stops[i];
     const stopHay = normalizeTr(`${stop.name} ${stop.landmark ?? ''}`);
-    if (meaningful.some((stem) => stopHay.includes(stem))) {
+    const score = meaningful.reduce((acc, stem) => (stopHay.includes(stem) ? acc + 1 : acc), 0);
+    if (score > 0 && (!bestMatch || score > bestMatch.score)) {
       const matchTimed = timed.find((t) => t.id === stop.id);
-      return {
+      bestMatch = {
         stopName: stop.name,
         lat: stop.lat,
         lng: stop.lng,
         offsetMin: matchTimed?.minutesFromStart ?? i * 4,
+        score,
       };
     }
   }
-  return null;
+  if (!bestMatch) return null;
+  return {
+    stopName: bestMatch.stopName,
+    lat: bestMatch.lat,
+    lng: bestMatch.lng,
+    offsetMin: bestMatch.offsetMin,
+  };
 }
 
 export function matchRoutesByNaturalQuery(rawQuery: string, language: Language): DolmusRoute[] {
