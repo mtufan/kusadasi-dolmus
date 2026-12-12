@@ -54,13 +54,18 @@ function getSpeechErrorHint(): string {
   return 'Mikrofon başlatılamadı; metin kutusunu kullanabilirsiniz.';
 }
 
-function getNextQueueCheck(now = new Date()): { minutesLeft: number; nextTimeLabel: string } {
+function getNextQueueCheck(now = new Date()): { remainingLabel: string; nextTimeLabel: string } {
+  const hour = now.getHours();
   const min = now.getMinutes();
-  const minutesLeft = 60 - min;
+  const nextHourBlock = Math.floor(hour / 6) * 6 + 6;
+  const minutesLeft = (nextHourBlock - hour) * 60 - min;
   const nextDate = new Date(now.getTime() + minutesLeft * 60_000);
   const hh = String(nextDate.getHours()).padStart(2, '0');
   const mm = String(nextDate.getMinutes()).padStart(2, '0');
-  return { minutesLeft, nextTimeLabel: `${hh}:${mm}` };
+  const h = Math.floor(minutesLeft / 60);
+  const m = minutesLeft % 60;
+  const remainingLabel = h > 0 ? (m > 0 ? `${h} sa ${m} dk` : `${h} saat`) : `${m} dk`;
+  return { remainingLabel, nextTimeLabel: `${hh}:${mm}` };
 }
 
 export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
@@ -219,7 +224,7 @@ export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
                 <Clock size={16} />
                 <span>
                   <strong>{ROLE_LABELS[latestItem.sender_role]}:</strong> Öneriniz kuyruğa alındı —
-                  bir sonraki kontrol ~{queueCountdown.minutesLeft} dk sonra ({queueCountdown.nextTimeLabel}).
+                  bir sonraki kontrol ~{queueCountdown.remainingLabel} sonra ({queueCountdown.nextTimeLabel}).
                 </span>
               </>
             )}
@@ -318,7 +323,7 @@ export const VoiceFeedbackPanel: React.FC<VoiceFeedbackPanelProps> = ({
             >
               <Clock size={14} />
               <span>
-                Öneriler saatte bir işlenir • Sonraki kontrol: ~{queueCountdown.minutesLeft} dk
+                Öneriler 6 saatte bir işlenir • Sonraki kontrol: ~{queueCountdown.remainingLabel}
                 sonra ({queueCountdown.nextTimeLabel})
               </span>
             </div>
